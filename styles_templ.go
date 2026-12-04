@@ -8,11 +8,22 @@ package gothicComponents
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import (
+	"os"
+
+	"github.com/gothicframework/core/config"
+)
+
 /**
  * `Styles` emits the stylesheet <link> for the layout <head>. The styles.css file
  * itself is the user's Tailwind output and STAYS in public/ — this component is a
  * convenience so the layout references it through the framework, matching how the
  * runtime scripts are emitted via RuntimeScripts.
+ *
+ * When the deploy injects a build version (GOTHIC_ASSETS_VERSION), the URL
+ * carries it as ?v=: the browser treats a changed tag as a new resource, so a
+ * redeploy shows on a plain reload, and the stylesheet can be cached immutably
+ * for as long as that URL exists. Without the stamp the URL stays plain.
  */
 
 func Styles() templ.Component {
@@ -36,12 +47,45 @@ func Styles() templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<link rel=\"stylesheet\" href=\"/public/styles.css\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<link rel=\"stylesheet\" href=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var2 templ.SafeURL
+		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinURLErrs("/public/styles.css" + assetsVersionQuery())
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `styles.templ`, Line: 21, Col: 74}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		return nil
 	})
+}
+
+// assetsVersionQuery mirrors core/router's assetsVersionQuery (the same env
+// contract, config.AssetsVersionEnv): "?v=<value>" when the deploy stamped the
+// build, otherwise "". The value is sanitized to safe URL characters.
+func assetsVersionQuery() string {
+	v := os.Getenv(config.AssetsVersionEnv)
+	if v == "" {
+		return ""
+	}
+	var b []rune
+	for _, r := range v {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '.' || r == '-' || r == '_' {
+			b = append(b, r)
+		}
+	}
+	if len(b) == 0 {
+		return ""
+	}
+	return "?v=" + string(b)
 }
 
 var _ = templruntime.GeneratedTemplate

@@ -1,11 +1,42 @@
 package gothicComponents
 
+import (
+	"os"
+
+	"github.com/gothicframework/core/config"
+)
+
 /**
  * `Styles` emits the stylesheet <link> for the layout <head>. The styles.css file
  * itself is the user's Tailwind output and STAYS in public/ — this component is a
  * convenience so the layout references it through the framework, matching how the
  * runtime scripts are emitted via RuntimeScripts.
+ *
+ * When the deploy injects a build version (GOTHIC_ASSETS_VERSION), the URL
+ * carries it as ?v=: the browser treats a changed tag as a new resource, so a
+ * redeploy shows on a plain reload, and the stylesheet can be cached immutably
+ * for as long as that URL exists. Without the stamp the URL stays plain.
  */
 templ Styles() {
-	<link rel="stylesheet" href="/public/styles.css"/>
+	<link rel="stylesheet" href={ "/public/styles.css" + assetsVersionQuery() }/>
+}
+
+// assetsVersionQuery mirrors core/router's assetsVersionQuery (the same env
+// contract, config.AssetsVersionEnv): "?v=<value>" when the deploy stamped the
+// build, otherwise "". The value is sanitized to safe URL characters.
+func assetsVersionQuery() string {
+	v := os.Getenv(config.AssetsVersionEnv)
+	if v == "" {
+		return ""
+	}
+	var b []rune
+	for _, r := range v {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '.' || r == '-' || r == '_' {
+			b = append(b, r)
+		}
+	}
+	if len(b) == 0 {
+		return ""
+	}
+	return "?v=" + string(b)
 }
